@@ -127,7 +127,7 @@
   }
 
   async function fetchMg(bangid, page, limit) {
-    const url = 'https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/querycontentbyId.do?columnId=' + bangid + '&needAll=0';
+    const url = 'https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/querycontentbyId.do?columnId=' + bangid + '&needAll=1';
     const raw = await proxyGet(url, { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X)', Referer: 'https://music.migu.cn/' });
     if (String(raw?.code) !== '000000') throw new Error('咪咕排行榜 code=' + raw?.code);
     const contents = raw?.columnInfo?.contents || [];

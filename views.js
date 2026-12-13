@@ -1341,7 +1341,10 @@
 
     /* ── 排行榜 (Leaderboard) — 五大平台官方榜单，全走原生代理 ──────────── */
     const LB = window.LX_LEADERBOARD;
-    const _lb = { platform: 'wy', boardId: null, boardName: '', page: 1, limit: 30, songs: [], seq: 0 };
+    // 分页 vs 单页取数: kw/kg 真分页(30/页翻页); wy/tx/mg 上游一次给完 → 这些平台用大 limit(100)
+    // 一次拿满整榜, 而不是被 30 卡住丢数据(实测 tx num=30→30首 / num=200→封顶100首)。
+    const LB_PAGE_LIMITS = { wy: 100, tx: 100, mg: 100, kw: 30, kg: 30 };
+    const _lb = { platform: 'wy', boardId: null, boardName: '', page: 1, limit: LB_PAGE_LIMITS.wy, songs: [], seq: 0 };
     // 只有上游真支持翻页的平台才提供「加载更多」。wy(榜单接口忽略 limit/offset，
     // 一次给全)、tx(musicu top-N)、mg(一次全量) 都是单页给完，翻页会拿回同样数据被去重清空
     // → 下一页"完全无用"。kw(pn)/kg(page) 真分页，下一页会拿到新曲。
@@ -1357,6 +1360,7 @@
         b.textContent = p.name;
         b.addEventListener('click', () => {
           _lb.platform = p.code; _lb.boardId = null; _lb.songs = [];
+          _lb.page = 1; _lb.limit = LB_PAGE_LIMITS[p.code] || 30;
           renderLbPlatforms();
           renderLbBoards();
           loadLbBoard(false);

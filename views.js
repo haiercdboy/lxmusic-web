@@ -1342,6 +1342,10 @@
     /* ── 排行榜 (Leaderboard) — 五大平台官方榜单，全走原生代理 ──────────── */
     const LB = window.LX_LEADERBOARD;
     const _lb = { platform: 'wy', boardId: null, boardName: '', page: 1, limit: 30, songs: [], seq: 0 };
+    // 只有上游真支持翻页的平台才提供「加载更多」。wy(榜单接口忽略 limit/offset，
+    // 一次给全)、tx(musicu top-N)、mg(一次全量) 都是单页给完，翻页会拿回同样数据被去重清空
+    // → 下一页"完全无用"。kw(pn)/kg(page) 真分页，下一页会拿到新曲。
+    const LB_CAN_PAGE = { wy: false, tx: false, kg: true, kw: true, mg: false };
 
     function renderLbPlatforms() {
       const row = $('lbPlatformRow');
@@ -1437,7 +1441,7 @@
           toast(`已推送 ${ok}/${_lb.songs.length} 首到队列`, ok ? 'ok' : 'warning');
         });
         A.renderResults('lbResults', _lb.songs, { emptyText: '该榜单暂无可用曲目。', showPushButton: true });
-        if (freshCount > 0 && freshCount >= _lb.limit) {
+        if (LB_CAN_PAGE[_lb.platform] && freshCount > 0 && freshCount >= _lb.limit) {
           more.textContent = '加载更多（下一页）';
           more.classList.remove('hidden');
           more.onclick = () => { _lb.page += 1; loadLbBoard(true); };

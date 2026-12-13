@@ -30,7 +30,8 @@
   --color-font-500: rgb(110, 110, 110);
 }
 
-html, body { height: 100%; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   background: var(--color-app-background);
@@ -39,6 +40,9 @@ body {
   font-size: 14px;
   line-height: 1.5;
   overflow: hidden;
+  /* 移动端稳定化: 禁双击缩放(误触"页面变大") + 禁橡皮筋/滚动传播 */
+  touch-action: manipulation;
+  overscroll-behavior: none;
 }
 
 .hidden { display: none !important; }
@@ -150,6 +154,7 @@ iframe[src*="netlify"] { display: none !important; }
   grid-area: main;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain; /* 子容器滚动不传播 → 不顶动外层视口/触发移动端跳转 */
   padding: 14px 18px;
   padding-bottom: calc(var(--height-player-bar, 66px) + 24px);
   background: var(--color-app-background);

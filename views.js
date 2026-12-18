@@ -593,6 +593,10 @@
     if (!hasPlaylistPanes()) return;
     $('plListPane').classList.remove('hidden');
     $('plDetailPane').classList.add('hidden');
+    // 回到列表态时清掉输入框：openPlaylistById / 已保存歌单都会往里填 ID，
+    // 不清的话返回后输入框还留着上次的歌单 ID，看起来像"默认填了一个"。
+    const input = $('playlistInput');
+    if (input) input.value = '';
     const main = $('main');
     if (main) main.scrollTop = 0;
   }

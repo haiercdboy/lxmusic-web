@@ -30,7 +30,14 @@
   --color-font-500: rgb(110, 110, 110);
 }
 
-html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* html 也显式给同色背景：iOS standalone 下 html/body 的画布背景可能各自绘制，
+   只给 body 上色时，视口底部的缝隙会露出 html 的默认白底。 */
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--color-main-background);
+}
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
@@ -67,15 +74,39 @@ iframe[src*="netlify"] { display: none !important; }
   height: 100vh;
   height: 100dvh;
 }
-/* 装成 PWA（standalone）后不要再靠 vh/% 算高度——不同手机上 100dvh 和 100%
-   都可能比真实可视区域矮，底部就会露出一块空白。直接把 .app 钉在视口四边，
-   高度由 inset:0 决定，必然撑满。普通浏览器仍走 100dvh（跟随地址栏伸缩）。 */
+/* 装成 PWA（standalone）后不要再靠 vh/% 算高度——iOS 上 100dvh / 100% / fixed bottom:0
+   都只到「安全区上沿」，Home 条那一截不在布局视口里，于是底栏下方露白。
+   解决：用负的 bottom 把 .app 向下多延伸一个 safe-area-inset-bottom，
+   让底栏背景真正覆盖到物理屏幕底部；底栏内容仍靠自身 padding-bottom 留在安全区内。
+   普通浏览器仍走 100dvh（跟随地址栏伸缩），不受影响。 */
 @media (display-mode: standalone) {
-  .app { position: fixed; inset: 0; height: auto; }
+  .app {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
+    height: auto;
+  }
 }
 /* JS 兜底（pwa.js 在 standalone 时给 <html> 加 .is-standalone）：
    iOS 对 display-mode 媒体特性的支持不如 Android 稳，不能只靠媒体查询。 */
-.is-standalone .app { position: fixed; inset: 0; height: auto; }
+.is-standalone .app {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
+  height: auto;
+}
+/* 最后的兜底：万一某个 iOS 版本连 fixed bottom 的负值也不吃，
+   用同色伪元素从底栏下沿继续往下铺，保证露出的永远是底栏色而不是白底。 */
+.is-standalone .tabbar { position: relative; }
+.is-standalone .tabbar::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  top: 100%;
+  height: 60px;
+  background: var(--color-main-background);
+  pointer-events: none;
+}
 
 /* ---- toolbar (top bar, LX height 54px) ---- */
 .toolbar {

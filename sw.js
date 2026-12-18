@@ -11,7 +11,7 @@
      (Service workers only intercept same-origin GETs, so cross-origin audio bypasses it anyway.)
    This keeps the ammo edge proxy "ammo-isolated": the SW never stores/returns media or API data. */
 
-const CACHE = "lx-shell-v5";
+const CACHE = "lx-shell-v6";
 const STATIC_EXT = /\.(js|css|png|svg|json|webmanifest|woff2?|ico)$/i;
 
 self.addEventListener("install", () => {

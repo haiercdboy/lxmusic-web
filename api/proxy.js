@@ -21,6 +21,8 @@ const ALLOWED_HOSTS = new Set([
   'music-ammo-api-gateway.xlz767.dpdns.org',
   'animemusic.bzxhkj.com',
   'musicapi.haitangw.net',
+  // LX 音源脚本托管主机：从 URL 装载脚本时经此代理绕过 CORS（脚本服务器无 ACAO 头）。
+  'jijietvbox.lol',
 ]);
 
 // Allow a deployer to point at their own gateway.

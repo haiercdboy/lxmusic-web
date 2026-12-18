@@ -880,20 +880,43 @@
     }
   }
 
+  /** 取脚本文本：优先走边缘代理（多数 LX 脚本服务器无 CORS 头，浏览器直连 fetch 会被拦，
+      但地址栏直接打开正常），代理不可用时回退直连（脚本自带 CORS 头时可用）。 */
+  async function fetchLxScriptText(url) {
+    const proxy = window.__LX_PROXY__;
+    if (proxy) {
+      try {
+        const base = await proxy.resolve();
+        if (base) {
+          const resp = await fetch(`${base}/${encodeURIComponent(url)}`, { cache: 'no-store' });
+          if (resp.ok) return await resp.text();
+          // 403（主机未在代理白名单）/ 502 等 → 落到下面的直连兜底
+        }
+      } catch { /* 代理不可用 → 直连兜底 */ }
+    }
+    const resp = await fetch(url, { cache: 'no-store' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.text();
+  }
+
   async function loadLxScriptFromUrl() {
     const url = $('lxSourceUrl').value.trim();
     if (!url) return showNotice('loaderNotice', '脚本 URL 不能为空。', 'error');
     try {
-      const response = await fetch(url, { cache: 'no-store' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const code = await response.text();
-      const name = url.split('/').pop().replace(/\.js$/i, '') || 'LX 脚本';
+      const code = await fetchLxScriptText(url);
+      // 用 URL 解析取文件名，避免 query/hash 混进脚本名（如 animemusic.js?v=1）
+      let name = 'LX 脚本';
+      try {
+        const file = new URL(url).pathname.split('/').pop() || '';
+        name = file.replace(/\.js$/i, '') || 'LX 脚本';
+      } catch { /* URL 非法时保留默认名 */ }
       const source = await window.LX_AMMO.registry.loadLxScript(code, name);
       renderAmmoList();
       showNotice('loaderNotice', `已装载 LX 脚本：${source.name}`, 'success');
+      toast(`已装载 ${source.name}`, 'ok');
       $('lxSourceUrl').value = '';
     } catch (error) {
-      showNotice('loaderNotice', `装载失败：${error.message || error}`, 'error');
+      showNotice('loaderNotice', `装载失败：${error.message || error}。若提示 Failed to fetch，通常是脚本服务器未开放 CORS 且其主机未在代理白名单内。`, 'error');
     }
   }
 

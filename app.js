@@ -440,7 +440,7 @@
       song.source, song.id, state.lastQuality,
       { id: song.id, source: song.source, name: song.name, artist: song.artist },
     );
-    const normalized = A.normalizeSong({ ...song, url: result.url });
+    const normalized = normalizeSong({ ...song, url: result.url });
     if (!normalized) throw new Error('歌曲格式无效');
     // Append to end of queue
     state.queue.push(normalized);
@@ -691,7 +691,7 @@
           button.disabled = true;
           button.textContent = '⏳';
           try {
-            await A.resolveAndPush(song);
+            await resolveAndPush(song);
             toast(`已推送：${song.name}`, 'ok');
           } catch (err) {
             console.error('[推送] 失败', err);

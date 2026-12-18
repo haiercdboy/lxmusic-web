@@ -939,6 +939,7 @@
     songKey,
     normalizeSong,
     playSong,
+    resolveAndPush,
     nextSong,
     prefetchNextUrl,
     prevSong,

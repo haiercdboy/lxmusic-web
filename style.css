@@ -63,7 +63,6 @@ iframe[src*="netlify"] { display: none !important; }
 /* ============ desktop layout: aside(6.6%) + main + player ============ */
 
 .app {
-  position: fixed;
   display: grid;
   grid-template-columns: 76px 1fr;
   grid-template-rows: var(--height-toolbar) 1fr var(--height-player);

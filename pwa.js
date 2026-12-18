@@ -19,6 +19,13 @@
       || window.navigator.standalone === true; // iOS Safari 私有字段
   }
 
+  // standalone 下给 <html> 打标记：CSS 据此把 .app 高度从 100dvh 换成 100%，
+  // 否则装成 PWA 后 100dvh 常比实际屏幕矮，底部会露出一块空白。
+  // （CSS 里另有 @media (display-mode: standalone) 兜底，iOS 支持不稳故再加一层 JS。）
+  if (isStandalone()) {
+    document.documentElement.classList.add('is-standalone');
+  }
+
   function show(id) { $(id)?.classList.remove('hidden'); }
   function hide(id) { $(id)?.classList.add('hidden'); }
 

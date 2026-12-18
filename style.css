@@ -34,7 +34,8 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
-  background: var(--color-app-background);
+  /* 与底栏同色：万一 .app 仍有亚像素缝隙，露出的也是同色而不是一条对比色块 */
+  background: var(--color-main-background);
   color: var(--color-font);
   font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
@@ -66,6 +67,15 @@ iframe[src*="netlify"] { display: none !important; }
   height: 100vh;
   height: 100dvh;
 }
+/* 装成 PWA（standalone）后 100dvh 常常算得比实际屏幕矮，.app 撑不满 →
+   底部露出一块 body 背景。standalone 下改用基于初始包含块的 100%，
+   它等于整屏高度；普通浏览器仍走 100dvh（跟随地址栏伸缩）。 */
+@media (display-mode: standalone) {
+  .app { height: 100%; }
+}
+/* JS 兜底（pwa.js 在 standalone 时给 <html> 加 .is-standalone）：
+   iOS 对 display-mode 媒体特性的支持不如 Android 稳，不能只靠媒体查询。 */
+.is-standalone .app { height: 100%; }
 
 /* ---- toolbar (top bar, LX height 54px) ---- */
 .toolbar {
@@ -729,6 +739,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
     display: flex;
     background: var(--color-main-background);
     border-top: 1px solid var(--color-primary-alpha-100, rgba(255,255,255,.08));
+    /* 底部安全区（全面屏 Home 条 / 手势条）：把底栏背景顶进安全区，
+       否则栏内容会压在 Home 条上，或反过来底部露出一条空白 */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .tabbar .nav-item { aspect-ratio: auto; padding: 7px 0 9px; flex-direction: column; gap: 2px; font-size: 10px; }
   .tabbar .nav-item svg { width: 20px; height: 20px; }

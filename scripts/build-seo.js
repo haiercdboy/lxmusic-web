@@ -40,7 +40,7 @@ const SKIP_FILES = new Set([
   'seo.local.json',
   'seo.example.json',
   'ammo.manifest.example.json',
-  'netlify.toml', 'vercel.json', 'middleware.ts',
+  'netlify.toml', 'vercel.json', 'api/proxy.js',
   'proxy.mjs', 'worker.mjs',
   'LICENSE', 'README.md',
   '.gitignore',

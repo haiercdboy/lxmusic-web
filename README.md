@@ -20,7 +20,7 @@
 |------|------------|-------------|
 | **Netlify** | `netlify.toml` + `netlify/functions/proxy.js` | `/.netlify/functions/proxy` |
 | **Cloudflare Pages** | `_routes.json` + `_functions/proxy/[...proxy].ts` | `/proxy` |
-| **Vercel** | `vercel.json` + `middleware.ts` | `/proxy` |
+| **Vercel** | `vercel.json` + `api/proxy.js` | `/proxy` |
 
 无需写配置、无需环境变量。前端加载时自动探测同站代理是否存在，找到即用，找不到静默降级 Ammo 网关，行为与之前完全兼容。
 
@@ -93,7 +93,7 @@ git push -u origin master
 ├── _routes.json            # CF Pages 路由配置
 ├── netlify.toml            # Netlify 构建配置
 ├── vercel.json             # Vercel 构建配置
-├── middleware.ts           # Vercel Edge Middleware
+├── api/proxy.js            # Vercel Serverless CORS 代理
 │
 ├── proxy/
 │   ├── README.md           # 代理部署完整指南

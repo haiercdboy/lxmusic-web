@@ -724,6 +724,14 @@
 
   function switchView(view) {
     state.view = view;
+    // 播放大窗开着时必须先关掉：它是 .main 里 height:100% 的兄弟节点，
+    // 不关的话刚切过去的 .view 会被挤到屏幕下方，表现为"点 tab 没反应"。
+    // 这里直接摘 class 而不调 exitPlayerDetail()，避免两者互相递归。
+    const pd = $('playerDetail');
+    if (pd && pd.classList.contains('active')) {
+      pd.classList.remove('active');
+      pd.setAttribute('aria-hidden', 'true');
+    }
     document.querySelectorAll('.view').forEach((el) => {
       el.classList.toggle('active', el.dataset.view === view);
     });

@@ -10,7 +10,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
-  --height-toolbar: 54px;
+  --height-toolbar: 46px;
   --height-player: 66px;
   --radius-border: 4px;
   --form-radius: 3px;
@@ -73,6 +73,7 @@ iframe[src*="netlify"] { display: none !important; }
   display: flex;
   align-items: center;
   gap: 10px;
+  height: var(--height-toolbar);
   padding: 0 14px;
   border-bottom: 1px solid var(--color-primary-alpha-100, rgba(255,255,255,.08));
   background: var(--color-main-background);
@@ -157,7 +158,7 @@ iframe[src*="netlify"] { display: none !important; }
   overscroll-behavior: contain; /* 子容器滚动不传播 → 不顶动外层视口/触发移动端跳转 */
   padding: 14px 18px;
   padding-bottom: calc(var(--height-player-bar, 66px) + 24px);
-  background: var(--color-app-background);
+  background: #fff;
 }
 .view { display: none; }
 .view.active { display: block; }
@@ -387,6 +388,28 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font-size: 12px;
 }
 .saved-pl span { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- 歌单 SPA 双态：列表态 ↔ 详情态（整页替换，不滚动跳转） ---- */
+#plListPane, #plDetailPane { display: block; }
+#plListPane.hidden, #plDetailPane.hidden { display: none !important; }
+/* 载入提示 + 返回按钮同一行：提示占满剩余宽度，返回按钮贴右 */
+.pl-detail-head {
+  display: flex; align-items: stretch; gap: 10px;
+  margin-bottom: 8px;
+}
+/* 两边都用 stretch 拉齐到同一行高（行高由内容更高的那个决定），
+   内部再各自垂直居中，这样提示条换成两行文案时按钮也跟着等高。 */
+.pl-detail-head .notice {
+  flex: 1 1 auto; min-width: 0; margin: 0;
+  display: flex; align-items: center;
+}
+.pl-detail-head .ghost-button {
+  flex: none; margin-left: auto;
+  display: inline-flex; align-items: center;
+}
+.pl-detail-card { margin-bottom: 0; }
+.pl-detail-card .playlist-summary { margin-top: 0; }
+.pl-detail-card .results { margin-top: 10px; }
 
 /* ============ player bar (LX height 66px) ============ */
 .playerbar {
@@ -640,6 +663,43 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   margin-right: 8px;
   vertical-align: -1px;
 }
+/* 移动端：菜单挂在固定 toolbar 下方，需叠加安全区，避免被刘海顶出屏幕 */
+@media (max-width: 700px) {
+  .theme-menu {
+    top: calc(var(--height-toolbar) + env(safe-area-inset-top, 0px) + 4px);
+    right: 8px;
+    max-height: calc(100dvh - var(--height-toolbar) - 80px);
+    overflow-y: auto;
+  }
+}
+
+/* ---- 「设置」页里的主题选择（内联列表，移动端/桌面端通用） ---- */
+.theme-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 6px;
+}
+.theme-list button {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--color-primary-alpha-100, rgba(127,127,127,.06));
+  border: 1px solid var(--color-primary-alpha-200, rgba(127,127,127,.12));
+  color: var(--color-font-700);
+  font-size: 12px; font-weight: 500;
+  padding: 8px 10px; text-align: left;
+  border-radius: var(--radius-border);
+}
+.theme-list button:hover { border-color: var(--color-primary); color: var(--color-font); }
+.theme-list button.current {
+  border-color: var(--color-theme);
+  color: var(--color-theme);
+  font-weight: 600;
+  background: var(--color-primary-alpha-200, rgba(127,127,127,.12));
+}
+.theme-list .swatch {
+  flex: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid var(--color-primary-alpha-300, rgba(127,127,127,.25));
+}
 
 /* ============ mobile: LX mobile style (bottom tabs + mini player) ============ */
 @media (max-width: 700px) {
@@ -651,8 +711,18 @@ button:disabled { opacity: .45; cursor: not-allowed; }
       "player"
       "tabbar";
   }
-  .toolbar { grid-area: main; position: fixed; top: 0; left: 0; right: 0; z-index: 50; }
-  .main { padding: calc(var(--height-toolbar) + 10px) 10px 10px; }
+  /* 移动端：toolbar 固定在顶部。必须显式给高度——fixed 后脱离 grid 行高，
+     否则会塌缩成内容高度(≈22px)，而 .main 仍按 --height-toolbar 预留顶部内边距，
+     中间就留下一大截死区空白。安全区(刘海)用 padding-top 叠加进高度里。 */
+  .toolbar {
+    grid-area: main;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 50;
+    height: calc(var(--height-toolbar) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 14px 0;
+  }
+  .main { padding: calc(var(--height-toolbar) + env(safe-area-inset-top, 0px) + 8px) 10px 10px; }
   .aside { display: none; }
   .tabbar {
     grid-area: tabbar;
@@ -718,8 +788,7 @@ input[type="range"]::-moz-range-thumb {
   .pd-meta strong { font-size: 13px; }
   .pb-left .pb-cover { display: none; }
   .pb-right .vol-wrap svg { display: none; }
-  /* Prevent main content from being hidden behind fixed toolbar */
-  .toolbar { top: env(safe-area-inset-top, 0); }
+  /* toolbar 的安全区已由上面那条规则用 padding-top 吸收，这里不再偏移 top */
 }
 
 /* ---- hot playlist cards ---- */
@@ -779,4 +848,24 @@ input[type="range"]::-moz-range-thumb {
   .pl-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; }
   .pl-card-info { padding: 5px 6px; }
   .pl-card-title { font-size: 11px; }
+}
+
+/* ---- 移动端：歌单信息(标题/创建者/曲目数) 与 操作按钮组 各占一行 ---- */
+@media (max-width: 700px) {
+  .playlist-summary { flex-direction: column; align-items: stretch; gap: 9px; }
+  .playlist-summary .pl-copy { flex: none; width: 100%; }
+  /* 4 个操作按钮排成一排；窄屏放不下时整行横向滚动，不折成两行 */
+  .playlist-summary .head-actions {
+    margin-left: 0; width: 100%;
+    display: flex; flex-wrap: nowrap; gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .playlist-summary .head-actions::-webkit-scrollbar { display: none; }
+  .playlist-summary .head-actions button {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    padding: 7px 6px;
+    font-size: 11px;
+  }
 }

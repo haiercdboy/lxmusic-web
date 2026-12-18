@@ -583,6 +583,31 @@
     return null;
   }
 
+  /** 歌单 SPA 双态切换：列表态 ↔ 详情态（整页替换，替代原来的 scrollIntoView 跳转）。 */
+  /** 新版 HTML 才有两个 pane；页面是旧缓存时返回 false，调用方回退到滚动定位。 */
+  function hasPlaylistPanes() {
+    return !!($('plListPane') && $('plDetailPane'));
+  }
+
+  function showPlaylistList() {
+    if (!hasPlaylistPanes()) return;
+    $('plListPane').classList.remove('hidden');
+    $('plDetailPane').classList.add('hidden');
+    const main = $('main');
+    if (main) main.scrollTop = 0;
+  }
+
+  function showPlaylistDetail() {
+    if (!hasPlaylistPanes()) {
+      console.warn('[歌单] 页面结构为旧版（缺 #plListPane/#plDetailPane），请强制刷新页面以启用歌单页内切换');
+      return;
+    }
+    $('plListPane').classList.add('hidden');
+    $('plDetailPane').classList.remove('hidden');
+    const main = $('main');
+    if (main) main.scrollTop = 0;
+  }
+
   async function openPlaylist() {
     const raw = $('playlistInput').value.trim();
     let platform = $('playlistPlatform').value;
@@ -598,11 +623,15 @@
       }
     }
 
+    // 校验失败：留在列表态，提示就显示在输入框下方（不切页）。
     if (!id) return showNotice('playlistNotice', '请输入歌单链接或歌单 ID。', 'error');
     if (!platform) return showNotice('playlistNotice', '请选择平台，或直接粘贴完整歌单链接（可自动识别）。', 'error');
 
     $('openPlaylistButton').disabled = true;
     hideNotice('playlistNotice');
+    // 校验通过 → 立刻切到详情态，加载/错误提示都显示在详情页里。
+    showPlaylistDetail();
+    hideNotice('plDetailNotice');
     $('playlistResults').innerHTML = '<div class="empty">正在读取歌单…</div>';
     $('playlistSummary').classList.add('hidden');
 
@@ -628,11 +657,12 @@
       if (!data?.ok) throw new Error(data?.message || '歌单读取失败');
       const tracks = (data.tracks || []).map(A.normalizeSong).filter(Boolean);
       const meta = data.playlist || {};
+      const title = meta.title || id;
 
       $('playlistSummary').classList.remove('hidden');
       $('playlistSummary').innerHTML = `
         <div class="pl-copy">
-          <strong>${esc(meta.title || id)}</strong>
+          <strong>${esc(title)}</strong>
           <span>${esc(meta.creator || '')}${meta.source ? ` · ${esc(A.PLATFORM_NAMES[meta.source] || meta.source)}` : ''} · ${tracks.length} 首</span>
         </div>
         <div class="head-actions">
@@ -700,9 +730,9 @@
       });
 
       A.renderResults('playlistResults', tracks, { emptyText: '该歌单没有可用的曲目。', showPushButton: true });
-      showNotice('playlistNotice', `已载入 ${tracks.length} 首（${via || 'Ammo'}）`, 'success');
+      showNotice('plDetailNotice', `已载入 ${tracks.length} 首（${via || 'Ammo'}）`, 'success');
     } catch (error) {
-      showNotice('playlistNotice', error.message || '歌单读取失败', 'error');
+      showNotice('plDetailNotice', error.message || '歌单读取失败', 'error');
       $('playlistResults').innerHTML = '';
       console.error('[歌单] 失败', error);
     } finally {
@@ -951,34 +981,42 @@
       });
     });
 
-    // Theme picker
+    // Theme picker — 主入口是「设置」页里的内联列表 #themePickerList；
+    // 桌面侧栏 #themeButton 仍保留为快捷入口，两者共用同一套渲染与 applyTheme。
     const themeMenu = $('themeMenu');
-    const themeButton = $('themeButton');
-    if (themeMenu && themeButton) {
-      const renderMenu = () => {
+    const themeList = $('themePickerList');
+    const themeButtons = Array.from(document.querySelectorAll('[data-theme-toggle]'));
+    if (themeMenu || themeList) {
+      const renderButtons = (container) => {
+        if (!container) return;
         const current = window.LX_THEME?.current?.id;
-        themeMenu.innerHTML = (window.LX_THEME?.THEMES || []).map((theme) => `
+        container.innerHTML = (window.LX_THEME?.THEMES || []).map((theme) => `
           <button type="button" data-theme-id="${theme.id}" class="${theme.id === current ? 'current' : ''}">
             <span class="swatch" style="background:${theme.isDark ? '#333' : theme.primary}"></span>${theme.name}
           </button>`).join('');
-        themeMenu.querySelectorAll('[data-theme-id]').forEach((button) => {
+        container.querySelectorAll('[data-theme-id]').forEach((button) => {
           button.addEventListener('click', () => {
             const theme = window.LX_THEME.applyTheme(button.dataset.themeId);
-            renderMenu();
+            renderAll();
             console.log(`%c[LX theme] 已切换到「${theme.name}」`, 'color:#c792ea;font-weight:bold');
           });
         });
       };
-      renderMenu();
-      themeButton.addEventListener('click', (event) => {
-        event.stopPropagation();
-        themeMenu.classList.toggle('hidden');
-        renderMenu();
+      const renderAll = () => { renderButtons(themeMenu); renderButtons(themeList); };
+      renderAll();
+      themeButtons.forEach((btn) => {
+        btn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (!themeMenu) return;
+          themeMenu.classList.toggle('hidden');
+          renderAll();
+        });
       });
       document.addEventListener('click', (event) => {
-        if (!themeMenu.classList.contains('hidden') && !themeMenu.contains(event.target)) {
-          themeMenu.classList.add('hidden');
-        }
+        if (!themeMenu || themeMenu.classList.contains('hidden')) return;
+        if (themeMenu.contains(event.target)) return;
+        if (themeButtons.some((b) => b.contains(event.target))) return;
+        themeMenu.classList.add('hidden');
       });
     }
 
@@ -1325,15 +1363,26 @@
     async function openPlaylistById(source, id) {
       $('playlistPlatform').value = source;
       $('playlistInput').value = id;
+      // openPlaylist() 内部校验通过后会切到详情态（整页替换列表），
+      // 不再需要 scrollIntoView 把用户"拽"到页面底部。
       await openPlaylist();
-      // 点开结果渲染在下方「打开歌单」卡的 #playlistSummary/#playlistResults，
-      // 网格本身不变化——自动滚到结果处，让“点开”对用户可见（否则易误以为没反应）。
-      const sum = $('playlistSummary'), note = $('playlistNotice');
-      const target = (!sum || sum.classList.contains('hidden'))
-        ? ((!note || note.classList.contains('hidden')) ? $('playlistResults') : note)
-        : sum;
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // 兜底：页面是旧版 HTML（无 pane）时仍按老方式滚到结果，避免"点了没反应"。
+      if (!hasPlaylistPanes()) {
+        const sum = $('playlistSummary'), note = $('playlistNotice');
+        const target = (!sum || sum.classList.contains('hidden'))
+          ? ((!note || note.classList.contains('hidden')) ? $('playlistResults') : note)
+          : sum;
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
+
+    // 返回按钮：回到歌单列表态
+    $('plBackBtn')?.addEventListener('click', showPlaylistList);
+
+    // 点侧栏/底栏「歌单」tab：若正停在详情态，回到列表态
+    document.querySelectorAll('.nav-item[data-view="playlists"]').forEach((el) => {
+      el.addEventListener('click', showPlaylistList);
+    });
 
     renderPlatformTabs();
     renderTagChips();
@@ -1733,6 +1782,15 @@
     console.log('弹药:', window.LX_AMMO.registry.sources.map((s) => ({ id: s.id, name: s.name, kind: s.kind })));
     console.log('队列:', A.state.queue.length, '收藏:', A.state.favorites.length);
     console.groupEnd();
+
+    /* hash 深链 / PWA 快捷方式：#search / #playlists / … 直接切到对应视图 */
+    const VIEW_IDS = new Set(Array.from(document.querySelectorAll('.view')).map((el) => el.dataset.view));
+    const applyHash = () => {
+      const v = (location.hash || '').replace(/^#/, '');
+      if (VIEW_IDS.has(v)) A.switchView(v);
+    };
+    window.addEventListener('hashchange', applyHash);
+    applyHash();
   }
 
   if (document.readyState === 'loading') {

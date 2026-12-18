@@ -70,13 +70,13 @@
         <button class="nav-item" data-view="leaderboard" title="排行榜" aria-label="排行榜">
           <svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM14 6h6V4h-6v2zm-4 12h2V8h-2v10zm-4 0h2v-6H6v6zm12 0h2v-4h-2v4z"/></svg>
         </button>
-        <button class="nav-item" data-view="sources" title="源管理" aria-label="源管理">
+        <button class="nav-item" data-view="sources" title="设置" aria-label="设置">
           <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zM4 6h16v2H4z"/></svg>
           <small class="badge hidden" id="ammoBadge"></small>
         </button>
       </nav>
       <div class="aside-foot">
-        <button class="theme-btn" id="themeButton" title="主题" aria-label="切换主题">🎨</button>
+        <button class="theme-btn" id="themeButton" data-theme-toggle title="主题" aria-label="切换主题">🎨</button>
       </div>
     </aside>
 
@@ -172,6 +172,8 @@
       </section>
 
       <section class="view" data-view="playlists">
+        <!-- ── 列表态：在线歌单 / 打开歌单 / 已保存的歌单 ── -->
+        <div id="plListPane">
         <!-- 推荐歌单 / 歌单分类 -->
         <div class="card">
           <div class="section-head compact">
@@ -206,8 +208,6 @@
             <button id="openPlaylistButton" type="button" class="primary-button">打开</button>
           </div>
           <div id="playlistNotice" class="notice hidden"></div>
-          <div id="playlistSummary" class="playlist-summary hidden"></div>
-          <div id="playlistResults" class="results"></div>
         </div>
         <div class="card">
           <div class="section-head compact">
@@ -216,6 +216,21 @@
             </div>
           </div>
           <div id="savedPlaylists" class="saved-playlists"></div>
+        </div>
+        </div>
+
+        <!-- ── 详情态：整页替换列表态（SPA 切换，不滚动跳转） ── -->
+        <div id="plDetailPane" class="hidden">
+          <!-- 歌曲列表必须有卡片底色：否则内容直接贴在 .main 的主题背景上，整屏一个色 -->
+          <div class="card pl-detail-card">
+            <!-- 载入提示 + 返回按钮同一行 -->
+            <div class="pl-detail-head">
+              <div id="plDetailNotice" class="notice hidden"></div>
+              <button type="button" id="plBackBtn" class="ghost-button">← 返回</button>
+            </div>
+            <div id="playlistSummary" class="playlist-summary hidden"></div>
+            <div id="playlistResults" class="results"></div>
+          </div>
         </div>
       </section>
 
@@ -240,6 +255,37 @@
       </section>
 
       <section class="view" data-view="sources">
+        <!-- 外观：主题选择（原先只在桌面侧栏弹窗，移动端无法访问；现统一放这里） -->
+        <div class="card">
+          <div class="section-head compact">
+            <div>
+              <h2>外观 · 主题</h2>
+              <p>点击即切换，自动记住选择。</p>
+            </div>
+          </div>
+          <div id="themePickerList" class="theme-list"></div>
+        </div>
+        <!-- PWA 安装入口：仅在浏览器判定可安装 / iOS 时由 pwa.js 显示 -->
+        <div class="card hidden" id="pwaInstallCard">
+          <div class="section-head compact">
+            <div>
+              <h2>安装到桌面</h2>
+              <p>装成独立应用：全屏无地址栏，可从主屏幕 / 程序坞 / 启动台直接打开。</p>
+              <p class="hint" id="pwaInstallHint"></p>
+            </div>
+            <div class="head-actions">
+              <button id="pwaInstallButton" type="button" class="primary-button">安装</button>
+            </div>
+          </div>
+        </div>
+        <div class="card hidden" id="pwaIosCard">
+          <div class="section-head compact">
+            <div>
+              <h2>添加到主屏幕（iOS）</h2>
+              <p>iOS 不支持自动安装提示：在 Safari 点底部「分享」按钮 → 下滑选择「添加到主屏幕」。</p>
+            </div>
+          </div>
+        </div>
         <div class="card">
           <div class="section-head">
             <div>
@@ -406,9 +452,9 @@
         <svg viewBox="0 0 24 24"><path d="M4 20h16v2H4zM14 6h6V4h-6v2zm-4 12h2V8h-2v10zm-4 0h2v-6H6v6zm12 0h2v-4h-2v4z"/></svg>
         <span>排行榜</span>
       </button>
-      <button class="nav-item" data-view="sources" aria-label="源管理">
+      <button class="nav-item" data-view="sources" aria-label="设置">
         <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10z"/></svg>
-        <span>源</span>
+        <span>设置</span>
       </button>
     </nav>
   </div>
@@ -439,9 +485,16 @@
   <script src="otherSource.js" defer></script>
   <script src="views.js" defer></script>
   <script src="cover.js" defer></script>
+  <script src="pwa.js" defer></script>
   <script>
-    // PWA service worker — only on https (required); conservative (never caches audio/API).
-    if ("serviceWorker" in navigator && /^https:/.test(location.protocol)) {
+    // PWA service worker — 需要安全上下文：https 或 localhost/127.0.0.1。
+    // 策略保守（永不缓存音频与 API），见 sw.js 顶部注释。
+    (function () {
+      if (!("serviceWorker" in navigator)) return;
+      var secure = /^https:/.test(location.protocol)
+        || location.hostname === "localhost"
+        || location.hostname === "127.0.0.1";
+      if (!secure) return;
       window.addEventListener("load", function () {
         navigator.serviceWorker.register("sw.js").then(function (reg) {
           console.info("[PWA] service worker registered:", reg.scope);
@@ -449,7 +502,7 @@
           console.warn("[PWA] service worker registration failed:", e.message);
         });
       });
-    }
+    })();
   </script>
 </body>
 </html>

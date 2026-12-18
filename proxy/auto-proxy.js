@@ -34,10 +34,11 @@
     }
 
     // Priority 2 & 3: auto-discover from well-known deployment paths.
-    // Netlify Functions cold-start can take 1-5s, so allow 8s for the first request.
+    // Serverless cold starts can take 1-5s, so allow 8s for the first request.
     const candidates = [
+      `${location.origin}/proxy`,                       // Vercel rewrite / CF Pages
+      `${location.origin}/api/proxy`,                   // Vercel function path
       `${location.origin}/.netlify/functions/proxy`,   // Netlify default
-      `${location.origin}/proxy`,                       // CF Pages / Vercel / generic
     ];
     const testTarget = encodeURIComponent('https://music.163.com/api/playlist/list?offset=0&limit=1');
 
@@ -64,7 +65,8 @@
 
     // Fallback: if health check failed (likely cold start), still trust the
     // well-known path — the function IS deployed, it just needed time to warm up.
-    const trustPath = `${location.origin}/.netlify/functions/proxy`;
+    // `/proxy` is correct for Vercel (vercel.json rewrite) and CF Pages.
+    const trustPath = `${location.origin}/proxy`;
     console.log(`[LX proxy] Health check failed, trusting ${trustPath} (cold start)`);
     return (_proxyUrl = trustPath);
   }

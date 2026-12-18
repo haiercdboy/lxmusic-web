@@ -1,13 +1,33 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "netlify/functions/*.js": {}
+    "api/proxy.js": {
+      "maxDuration": 30
+    }
   },
-  "redirects": [
+  "headers": [
     {
-      "from": "/.netlify/functions/proxy/*",
-      "to": "/.netlify/functions/proxy/:splat",
-      "status": 200,
-      "force": true
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+        { "key": "Content-Type", "value": "text/javascript; charset=utf-8" }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/proxy",
+      "destination": "/api/proxy"
+    },
+    {
+      "source": "/proxy/:path*",
+      "destination": "/api/proxy"
     }
   ]
 }

@@ -173,13 +173,47 @@
   async function runLxScript(code, sourceName) {
     const handlers = { request: [], inited: [] };
 
+    // Web Crypto digest helper — used for SHA-1/SHA-256 signing in LX sources.
+    const shaHex = async (algorithm, text) => {
+      const data = new TextEncoder().encode(String(text ?? ''));
+      const digest = await crypto.subtle.digest(algorithm, data);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    };
+
     const request = (url, options = {}, callback) => {
       const opts = typeof options === 'string' ? { url: options } : (options || {});
       const target = opts.url || url;
+      const headers = { ...(opts.headers || {}) };
+
+      // The real LX runtime serializes a plain-object body to JSON and sets the
+      // content type. Scripts routinely pass objects (e.g. `body: { source, id }`);
+      // handing an object straight to fetch() yields "[object Object]" and the
+      // upstream rejects it.
+      let body = opts.body;
+      const contentType = Object.keys(headers).find((k) => k.toLowerCase() === 'content-type');
+      const contentTypeValue = contentType ? String(headers[contentType]) : '';
+      const isPlainObject = body != null
+        && typeof body === 'object'
+        && !(typeof FormData !== 'undefined' && body instanceof FormData)
+        && !(typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams)
+        && !(typeof Blob !== 'undefined' && body instanceof Blob)
+        && !(typeof ArrayBuffer !== 'undefined' && body instanceof ArrayBuffer)
+        && !ArrayBuffer.isView(body);
+
+      if (isPlainObject) {
+        body = JSON.stringify(body);
+        if (!contentTypeValue) headers['Content-Type'] = 'application/json';
+      } else if (body != null && typeof body !== 'string' && !contentTypeValue) {
+        // Non-object bodies (FormData, Blob, buffers) must reach fetch untouched.
+        body = body;
+      }
+
       const init = {
         method: opts.method || 'GET',
-        headers: opts.headers || {},
-        body: opts.body,
+        headers,
+        body,
       };
       fetch(target, init)
         .then(async (res) => {
@@ -230,10 +264,17 @@
       request,
       utils: {
         buffer: new Uint8Array(0),
+        // Real LX sources sign requests with MD5/SHA1/SHA256. crypto-utils.js
+        // ships verified implementations on window.LX_CRYPTO; prefer those and
+        // only fall back to Web Crypto (or an explicit error) when unavailable.
         crypto: {
-          md5: async () => '',
-          sha1: async () => '',
-          sha256: async () => '',
+          md5: async (text) => {
+            const impl = window.LX_CRYPTO;
+            if (impl && typeof impl.md5 === 'function') return impl.md5(text);
+            throw new Error('MD5 unavailable: crypto-utils.js not loaded');
+          },
+          sha1: async (text) => shaHex('SHA-1', text),
+          sha256: async (text) => shaHex('SHA-256', text),
           randomBytes: (size = 16) => {
             const out = new Uint8Array(size);
             crypto.getRandomValues(out);

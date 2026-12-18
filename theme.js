@@ -72,6 +72,9 @@
     withAlpha('--color-primary-light-100', parseRgb(colors['--color-primary-light-100']));
     withAlpha('--color-primary-light-300', parseRgb(colors['--color-primary-light-300']));
     withAlpha('--color-primary-light-500', parseRgb(colors['--color-primary-light-500']));
+    // 主题里的 --color-app-background 引用的是 light-600-alpha-700 / -600，
+    // 少了这一条时该变量不存在 → 整个声明失效 → 背景透明 → 浏览器露出白底。
+    withAlpha('--color-primary-light-600', parseRgb(colors['--color-primary-light-600']));
     withAlpha('--color-primary-light-700', parseRgb(colors['--color-primary-light-700']));
     withAlpha('--color-primary-light-1000', parseRgb(colors['--color-primary-light-1000']));
 
@@ -103,7 +106,9 @@
       primary: 'rgb(150, 150, 150)',
       font: 'rgb(229, 229, 229)',
       vars: {
-        '--color-app-background': 'rgba(0, 0, 0, 0)',
+        // 桌面端这里是 rgba(0,0,0,0)（靠窗口底色透出深色）；浏览器里 body 后面什么都没有，
+        // 全透明会直接露出白底，配浅色字完全看不清，所以改成不透明的深色。
+        '--color-app-background': 'rgb(13, 13, 13)',
         '--color-main-background': 'rgba(19, 19, 19, 0.9)',
         '--color-nav-font': 'var(--color-primary)',
       },

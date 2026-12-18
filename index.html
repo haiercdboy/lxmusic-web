@@ -2,7 +2,20 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>
+    // iOS Safari 10+ 会忽略 viewport 的 user-scalable=no，用专有手势事件兜底禁用捏合缩放。
+    // 只拦多指手势，单指滚动/拖动进度条等正常交互不受影响。
+    (function () {
+      function block(e) { e.preventDefault(); }
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
+        document.addEventListener(type, block, { passive: false });
+      });
+      document.addEventListener('touchmove', function (e) {
+        if (e.touches.length > 1) block(e);
+      }, { passive: false });
+    })();
+  </script>
   <meta name="description" content="LX Music Web Shell — a source-agnostic music search and playback frontend with pluggable resolver backends.">
   <meta name="theme-color" content="#131313">
   <title>LX Music Web Shell</title>

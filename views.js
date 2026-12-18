@@ -541,7 +541,8 @@
         via = result.via;
       }
       A.state.results = dedupe(results);
-      A.renderResults('searchResults', A.state.results);
+      A.renderResults('searchResults', A.state.results, { showPushButton: true });
+      $('searchPushAllButton')?.classList.toggle('hidden', A.state.results.length === 0);
       $('searchPager').classList.toggle('hidden', A.state.results.length === 0);
       $('pageInfo').textContent = `第 ${page} 页`;
       $('prevPage').disabled = page <= 1;
@@ -1070,6 +1071,21 @@
     });
     $('prevPage').addEventListener('click', () => runSearch(Math.max(1, A.state.page - 1)));
     $('nextPage').addEventListener('click', () => runSearch(A.state.page + 1));
+    $('searchPushAllButton').addEventListener('click', async () => {
+      const tracks = A.state.results || [];
+      if (!tracks.length) return A.toast('没有可推送的搜索结果', 'warn');
+      const btn = $('searchPushAllButton');
+      btn.disabled = true;
+      btn.textContent = '⏳ 推送中…';
+      let ok = 0, fail = 0;
+      for (const song of tracks) {
+        try { await A.resolveAndPush(song); ok++; } catch { fail++; }
+      }
+      btn.disabled = false;
+      btn.textContent = '➕ 推送本页到队列';
+      A.renderQueue();
+      A.toast(fail ? `推送完成：✅ ${ok} 首 · ❌ ${fail} 首失败` : `已推送 ${ok} 首到队列`, fail ? 'warning' : 'ok');
+    });
 
     $('openPlaylistButton').addEventListener('click', openPlaylist);
     $('playlistInput').addEventListener('keydown', (event) => {

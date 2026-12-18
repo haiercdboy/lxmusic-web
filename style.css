@@ -33,6 +33,7 @@
 /* html 也显式给同色背景：iOS standalone 下 html/body 的画布背景可能各自绘制，
    只给 body 上色时，视口底部的缝隙会露出 html 的默认白底。 */
 html, body {
+  height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--color-main-background);
@@ -70,7 +71,8 @@ iframe[src*="netlify"] { display: none !important; }
     "toolbar toolbar"
     "aside main"
     "player player";
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
 }
 /* 装成 PWA（standalone）后不要再靠 vh/% 算高度——iOS 上 100dvh / 100% / fixed bottom:0
    都只到「安全区上沿」，Home 条那一截不在布局视口里，于是底栏下方露白。

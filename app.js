@@ -432,17 +432,13 @@
     }
   }
 
-  /** Resolve a song's audio URL via Ammo and add it to the queue. */
+  /** Add a song to the queue (metadata only — audio URL is resolved at playback time).
+   *  Historically this resolved the audio URL per song (5-6s each, serial), but playSong()
+   *  always re-resolves from source/id/quality and normalizeSong() drops the url field,
+   *  so that network round-trip was pure waste. Queue push is now instant/local. */
   async function resolveAndPush(song) {
-    const registry = window.LX_AMMO?.registry;
-    if (!registry) throw new Error('Ammo 未初始化');
-    const result = await registry.resolveWithFallback(
-      song.source, song.id, state.lastQuality,
-      { id: song.id, source: song.source, name: song.name, artist: song.artist },
-    );
-    const normalized = normalizeSong({ ...song, url: result.url });
+    const normalized = normalizeSong(song);
     if (!normalized) throw new Error('歌曲格式无效');
-    // Append to end of queue
     state.queue.push(normalized);
     saveQueue();
     renderQueue();

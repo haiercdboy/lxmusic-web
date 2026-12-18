@@ -291,9 +291,54 @@
     return state.lastQuality || '320k';
   }
 
+  /* 静音保活：iOS 锁屏后如果音频元素出现空窗（ended → 解析 URL → play 之间有 1~3 秒），
+     系统会挂起页面音频会话，解锁才恢复 → 表现为"下一首无声"。
+     思路：用 Web Audio 造一条持续、无声、但**带音轨**的 MediaStream 挂在一个 <audio> 上循环播，
+     占住音频会话。（canvas.captureStream() 只有视频轨，起不到这个作用。）
+     静音靠 gain=0，不是 muting 元素——muted 的音频元素在 iOS 上不维持音频会话。 */
+  let silentKeepalive = null;
+
+  function startSilentKeepalive() {
+    if (silentKeepalive) {
+      // 回到前台/再次播放时确保它还在跑
+      silentKeepalive.ctx.resume().catch(() => {});
+      silentKeepalive.el.play().catch(() => {});
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0; // 完全无声，但音轨是活的
+      const dest = ctx.createMediaStreamDestination();
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start();
+      const el = document.createElement('audio');
+      el.srcObject = dest.stream;
+      el.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(el);
+      ctx.resume().catch(() => {});
+      el.play().catch(() => {});
+      silentKeepalive = { ctx, osc, el };
+      console.info('[Audio] 静音保活流已启动');
+    } catch (e) {
+      console.warn('[Audio] 静音保活流启动失败：', e.message);
+    }
+  }
+
+  // 回到前台时把保活流重新拉起来（iOS 后台会 suspend AudioContext）
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && silentKeepalive) startSilentKeepalive();
+  });
+
   async function playSong(song, options = {}) {
     if (!song) return;
     const t0 = performance.now();
+    // 必须在用户手势链内启动（playSong 由点击触发），否则 iOS 不允许 AudioContext 起播
+    startSilentKeepalive();
     dbg('play', `▶ 开始播放: ${song.name} · ${PLATFORM_NAMES[song.source] || song.source} (${song.source})`, { id: song.id, quality: state.lastQuality });
 
     // Immediately reset playback state so the UI reflects the new song right away;
@@ -446,29 +491,90 @@
     }
   }
 
+  /** 按播放模式算出下一首的下标；auto=false 且到队尾时返回 -1（手动下一首不回绕）。 */
+  function nextIndexFor(auto) {
+    if (!state.queue.length) return -1;
+    if (state.playMode === 'single' && auto) return state.queueIndex;
+    if (state.playMode === 'shuffle') {
+      if (state.queue.length === 1) return 0;
+      let candidate = state.queueIndex;
+      while (candidate === state.queueIndex) candidate = Math.floor(Math.random() * state.queue.length);
+      return candidate;
+    }
+    let next = state.queueIndex + 1;
+    if (next >= state.queue.length) {
+      if (!auto) return -1;
+      next = 0;
+    }
+    return next;
+  }
+
+  /* 锁屏后 autoplay 的关键：ended 时再解析 URL 要 1~3 秒，这期间 iOS 会把页面的
+     音频会话挂起，等解锁才恢复 → 表现为"下一首无声"。所以在当前曲快结束时提前
+     解析好下一首，ended 时同步换 src + play()，不留网络空窗。 */
+  let nextPrefetch = null;
+
+  async function prefetchNextUrl() {
+    const audio = $('audio');
+    if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    const remain = audio.duration - audio.currentTime;
+    // 只在最后 25 秒预取；太早取会因播放模式/队列变化而失效
+    if (remain > 25 || remain <= 0) return;
+    const idx = nextIndexFor(true);
+    if (idx < 0 || !state.queue[idx]) return;
+    const song = state.queue[idx];
+    const key = songKey(song);
+    if (nextPrefetch && nextPrefetch.key === key) return;
+    nextPrefetch = { key, index: idx, url: null };
+    try {
+      const registry = window.LX_AMMO?.registry;
+      if (!registry) throw new Error('Ammo 未初始化');
+      const O = window.LX_OTHER_SOURCE;
+      const result = O
+        ? await O.resolveWithAutoSwitch(song, state.lastQuality, {})
+        : await registry.resolveWithFallback(
+            song.source, song.id, state.lastQuality,
+            { id: song.id, source: song.source, name: song.name, artist: song.artist, type: state.lastQuality },
+          );
+      if (nextPrefetch && nextPrefetch.key === key) nextPrefetch.url = result.url;
+    } catch {
+      // 预取失败就算了，ended 时仍走原来的异步解析路径
+      if (nextPrefetch && nextPrefetch.key === key) nextPrefetch = null;
+    }
+  }
+
   function nextSong(auto = false) {
     if (!state.queue.length) return;
-    let next;
-    if (state.playMode === 'single' && auto) {
-      next = state.queueIndex;
-    } else if (state.playMode === 'shuffle') {
-      if (state.queue.length === 1) next = 0;
-      else {
-        let candidate = state.queueIndex;
-        while (candidate === state.queueIndex) candidate = Math.floor(Math.random() * state.queue.length);
-        next = candidate;
-      }
-    } else {
-      next = state.queueIndex + 1;
-      if (next >= state.queue.length) {
-        if (!auto) return;
-        next = 0;
-      }
-    }
+    const next = nextIndexFor(auto);
     if (next < 0 || next >= state.queue.length) return;
     state.queueIndex = next;
     saveQueue();
-    playSong(state.queue[next], { fromQueue: true });
+
+    const song = state.queue[next];
+    const key = songKey(song);
+    // 命中预取 → 同步换源，避免锁屏时异步空窗导致无声
+    if (auto && nextPrefetch && nextPrefetch.key === key && nextPrefetch.url) {
+      const url = nextPrefetch.url;
+      nextPrefetch = null;
+      const audio = $('audio');
+      state.current = song;
+      state.currentUrl = url;
+      audio.src = url;
+      audio.volume = state.volume;
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => toast('浏览器阻止了自动播放，点击 ▶ 手动播放', 'warn'));
+      }
+      updatePlayerBar(song);
+      updateMediaSession(song);
+      if (window.LX_LYRICS) {
+        window.LX_LYRICS.load(song.source, song.id, `${song.name} · ${song.artist}`, false, song).catch(() => {});
+      }
+      renderQueue();
+      return;
+    }
+    nextPrefetch = null;
+    playSong(song, { fromQueue: true });
     renderQueue();
   }
 
@@ -834,6 +940,7 @@
     normalizeSong,
     playSong,
     nextSong,
+    prefetchNextUrl,
     prevSong,
     toggleFavorite,
     renderResults,

@@ -1639,7 +1639,10 @@
     });
 
     const audio = $('audio');
-    audio.addEventListener('timeupdate', A.updateProgress);
+    audio.addEventListener('timeupdate', () => {
+      A.updateProgress();
+      A.prefetchNextUrl(); // 最后 25 秒预取下一首，避免锁屏时 ended→play 的空窗
+    });
     audio.addEventListener('loadedmetadata', A.updateProgress);
     audio.addEventListener('play', A.syncPlayButton);
     audio.addEventListener('pause', A.syncPlayButton);

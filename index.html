@@ -41,7 +41,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <div class="app">
@@ -471,7 +471,7 @@
   <script src="theme.js" defer></script>
   <script src="sources.js" defer></script>
   <script src="lyrics.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=4" defer></script>
   <script src="crypto-utils.js" defer></script>
   <script src="leaderboard.js" defer></script>
   <!-- lx-music (.lxmc) 导入/导出模块（gzip JSON），桌面端可互通；须先于 views.js 加载 -->
@@ -483,9 +483,9 @@
        this project for automatic detection on Netlify / CF Pages. -->
   <script src="proxy/auto-proxy.js" defer></script>
   <script src="otherSource.js" defer></script>
-  <script src="views.js" defer></script>
+  <script src="views.js?v=4" defer></script>
   <script src="cover.js" defer></script>
-  <script src="pwa.js?v=2" defer></script>
+  <script src="pwa.js?v=4" defer></script>
   <script>
     // PWA service worker — 需要安全上下文：https 或 localhost/127.0.0.1。
     // 策略保守（永不缓存音频与 API），见 sw.js 顶部注释。

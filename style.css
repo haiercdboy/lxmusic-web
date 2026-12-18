@@ -67,15 +67,15 @@ iframe[src*="netlify"] { display: none !important; }
   height: 100vh;
   height: 100dvh;
 }
-/* 装成 PWA（standalone）后 100dvh 常常算得比实际屏幕矮，.app 撑不满 →
-   底部露出一块 body 背景。standalone 下改用基于初始包含块的 100%，
-   它等于整屏高度；普通浏览器仍走 100dvh（跟随地址栏伸缩）。 */
+/* 装成 PWA（standalone）后不要再靠 vh/% 算高度——不同手机上 100dvh 和 100%
+   都可能比真实可视区域矮，底部就会露出一块空白。直接把 .app 钉在视口四边，
+   高度由 inset:0 决定，必然撑满。普通浏览器仍走 100dvh（跟随地址栏伸缩）。 */
 @media (display-mode: standalone) {
-  .app { height: 100%; }
+  .app { position: fixed; inset: 0; height: auto; }
 }
 /* JS 兜底（pwa.js 在 standalone 时给 <html> 加 .is-standalone）：
    iOS 对 display-mode 媒体特性的支持不如 Android 稳，不能只靠媒体查询。 */
-.is-standalone .app { height: 100%; }
+.is-standalone .app { position: fixed; inset: 0; height: auto; }
 
 /* ---- toolbar (top bar, LX height 54px) ---- */
 .toolbar {
